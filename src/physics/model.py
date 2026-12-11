@@ -13,8 +13,6 @@ class Experiment:
     bottom_mode: str = "power"
     power: float = 2000.
     efficiency: float = .8
-    boiling_temperature: float = 100.
-    latent_heat: float = 2257000.
     steady_window: float = 600.
     steady_rate: float = 1e-6
     steady_power_tolerance: float = 1e-4
@@ -45,18 +43,10 @@ class Experiment:
         return self.input_power/(math.pi*self.radius**2)
 
     def validate(self):
-        names = {'power': 'мощность', 'efficiency': 'эффективность', 'boiling_temperature': 'температура кипения', 'steady_window': 'интервал установления', 'steady_rate': 'скорость установления', 'steady_power_tolerance': 'допуск мощности', 'radius': 'радиус', 'height': 'высота', 'step': 'шаг времени', 'time_limit': 'предел времени', 'sample_interval': 'интервал записи', 'initial': 'начальная температура', 'bottom': 'температура дна', 'target': 'целевая температура', 'tolerance': 'допуск', 'max_speed': 'максимальная скорость', 'source': 'источник тепла', 'conductivity': 'теплопроводность', 'density': 'плотность', 'capacity': 'теплоёмкость'}
-        self.boiling_temperature = 100.
-
-        if not math.isfinite(self.latent_heat) or self.latent_heat <= 0:
-            raise ValueError("теплота парообразования должна быть больше нуля")
-        if self.initial > self.boiling_temperature:
-            raise ValueError("начальная температура выше 100 °C")
-        if self.bottom_mode == "temperature" and self.bottom > self.boiling_temperature:
-            raise ValueError("температура дна выше 100 °C, выберите мощность")
+        names = {'power': 'мощность', 'efficiency': 'эффективность', 'steady_window': 'интервал установления', 'steady_rate': 'скорость установления', 'steady_power_tolerance': 'допуск мощности', 'radius': 'радиус', 'height': 'высота', 'step': 'шаг времени', 'time_limit': 'предел времени', 'sample_interval': 'интервал записи', 'initial': 'начальная температура', 'bottom': 'температура дна', 'target': 'целевая температура', 'tolerance': 'допуск', 'max_speed': 'максимальная скорость', 'source': 'источник тепла', 'conductivity': 'теплопроводность', 'density': 'плотность', 'capacity': 'теплоёмкость'}
         if self.bottom_mode not in ("temperature", "power"):
             raise ValueError("неизвестный режим нагрева дна")
-        for key in ("power", "efficiency", "boiling_temperature", "steady_window", "steady_rate", "steady_power_tolerance"):
+        for key in ("power", "efficiency", "steady_window", "steady_rate", "steady_power_tolerance"):
             if not math.isfinite(getattr(self, key)):
                 raise ValueError(f"{names[key]}: требуется конечное число")
         if self.power < 0 or not 0 <= self.efficiency <= 1:
@@ -89,10 +79,7 @@ class Experiment:
 
     @classmethod
     def from_dict(cls, data):
-        data = dict(data)
-
-        for key in ("phase_change", "stabilization", "evaporation_limit"):
-            data.pop(key, None)
+        data = {key: value for key, value in data.items() if key in cls.__dataclass_fields__}
         if "water" in data: data["water"] = Water(**data["water"])
         if "exchange" in data: data["exchange"] = HeatExchange(**data["exchange"])
         return cls(**data).validate()

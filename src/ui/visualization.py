@@ -36,7 +36,7 @@ class TemperatureView(FigureCanvasQTAgg):
         self.selected_point = None
         self.current_frame = None
         self.probe_changed.emit("Щёлкните поле для измерения температуры")
-        limits = [model.initial, model.bottom if model.bottom_mode == "temperature" else max(model.target, model.boiling_temperature)]
+        limits = [model.initial, model.bottom if model.bottom_mode == "temperature" else model.target]
         if model.exchange.enabled: limits.append(model.exchange.ambient)
         low, high = min(limits), max(limits)
         if high-low < 1: low -= .5; high += .5

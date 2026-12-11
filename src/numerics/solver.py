@@ -5,7 +5,7 @@ from numerics.mesh import generate
 from numerics.assembly import assemble
 from numerics.analysis import statistics
 from physics.model import Experiment
-from numerics.phase_change import Evaporation
+from numerics.linear import LinearStep
 
 
 class HeatSolver:
@@ -13,16 +13,14 @@ class HeatSolver:
         self.model = Experiment.from_dict(model.to_dict())
         self.mesh = generate(self.model)
         self.matrices = assemble(self.model, self.mesh)
-        self.evaporation = Evaporation(self.model, self.matrices.capacity_weights)
-        self.matrices.diagnostics["phase_change"] = True
         self.temperature = np.full(len(self.mesh.points), self.model.initial, dtype=float)
         self.fixed = np.arange(self.model.nr+1) if self.model.bottom_mode == "temperature" else np.array([], dtype=int)
         self.free = np.setdiff1d(np.arange(len(self.temperature)), self.fixed)
+        self.linear = LinearStep(self.matrices.mass, self.matrices.operator, self.fixed)
         self.time, self.steps, self.last_step = 0., 0, 0.
         self.boundary_energy, self.source_energy = 0., 0.
         self.input_energy = self.loss_energy = 0.
         self.bottom_power = self.wall_loss = self.surface_loss = self.net_power = 0.
-        self.boiling_time = None
         self._steady_history = deque()
         self._steady_history.append((0., self.temperature.copy()))
         self.initial_energy = float(self.matrices.capacity_weights@self.temperature)
@@ -48,8 +46,6 @@ class HeatSolver:
             self.steady_minimum = float(steady.min())
         if self.temperature.min() >= model.threshold:
             self.reason, self.message = "target", "Порог достигнут в начальном состоянии"
-        elif model.threshold > model.boiling_temperature:
-            self.reason, self.message = "unreachable", "Порог выше температуры кипения воды при заданном давлении"
         elif (model.bottom_mode == "temperature" and model.source <= 0
               and max(model.initial, model.bottom,
                       model.exchange.ambient if model.exchange.enabled else model.initial) < model.threshold):
@@ -61,10 +57,6 @@ class HeatSolver:
 
     def check_steady(self):
         m = self.model
-        if self.evaporation.power > 1e-6:
-            self._steady_history.clear()
-            self._steady_history.append((self.time, self.temperature.copy()))
-            return False
         if self.time-self._steady_history[-1][0] < min(10., m.steady_window/20): return False
         self._steady_history.append((self.time, self.temperature.copy()))
         while len(self._steady_history) > 2 and self._steady_history[1][0] <= self.time-m.steady_window:
@@ -98,14 +90,10 @@ class HeatSolver:
             return
         mat = self.matrices
         old = self.temperature.copy()
-        rhs = mat.mass@old/dt+mat.rhs
-        system = mat.mass/dt+mat.operator
-        self.evaporation.old_temperature = old
-        self.temperature, evaporation_power = self.evaporation.solve(system, rhs, self.fixed, self.model.bottom, dt)
+        self.temperature = self.linear.solve(old, dt, mat.rhs, self.model.bottom)
         if not np.all(np.isfinite(self.temperature)):
             raise RuntimeError("получено неконечное решение")
-        residual = mat.mass@(self.temperature-old)/dt+mat.operator@self.temperature+evaporation_power-mat.rhs
-        self.evaporation.accept(dt)
+        residual = mat.mass@(self.temperature-old)/dt+mat.operator@self.temperature-mat.rhs
         m = self.model
         self.bottom_power = float(residual[self.fixed].sum()) if len(self.fixed) else m.input_power
         self.wall_loss = m.exchange.coefficient("wall")*float(mat.boundary_weights["wall"]@(self.temperature-m.exchange.ambient))
@@ -119,8 +107,6 @@ class HeatSolver:
         self.time += dt
         self.steps += 1
         self.last_step = dt
-        if self.temperature.max() >= self.model.boiling_temperature-1e-9:
-            if self.boiling_time is None: self.boiling_time = self.time
         if self.temperature.min() >= self.model.threshold:
             self.reason = "target"
             self.message = f"Вся вода прогрета до {self.model.threshold:g} °C"
@@ -134,14 +120,7 @@ class HeatSolver:
     def snapshot(self):
         stats = statistics(self.mesh, self.matrices, self.temperature, self.model, self.time,
                            self.initial_energy, self.source_energy, self.boundary_energy)
-        e = self.evaporation
         stats.update(dt=float(self.last_step), steps=self.steps,
                      bottom_power=self.bottom_power, wall_loss=self.wall_loss, surface_loss=self.surface_loss,
-                     net_power=self.net_power, input_energy=self.input_energy, loss_energy=self.loss_energy,
-                     formal_experiment=0., latent_energy=e.latent_energy, evaporation_power=e.power,
-                     vapor_mass=e.vapor_mass, vapor_fraction=e.vapor_mass/e.initial_mass,
-                     remaining_mass=e.initial_mass-e.vapor_mass, total_energy=stats["energy"]+e.latent_energy,
-                     mixing_power=e.redistribution_power, mixing_energy=e.redistribution_energy,
-                     energy_error=stats["energy_error"]+e.latent_energy, nonlinear_iterations=e.iterations)
-        return dict(temperature=self.temperature.copy(), stats=stats, reason=self.reason, message=self.message, warning="",
-                    latent_energy_field=self.evaporation.nodal_energy.copy())
+                     net_power=self.net_power, input_energy=self.input_energy, loss_energy=self.loss_energy)
+        return dict(temperature=self.temperature.copy(), stats=stats, reason=self.reason, message=self.message)

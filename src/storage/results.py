@@ -25,8 +25,6 @@ def save_results(folder, model, data):
     np.savez_compressed(folder/"solution.npz", points=mesh.points, triangles=mesh.triangles,
                         times=[f["stats"]["time"] for f in frames],
                         temperature=[f["temperature"] for f in frames])
-    np.savez_compressed(folder/"phase_change.npz", times=[f["stats"]["time"] for f in frames],
-                        latent_energy=[f["latent_energy_field"] for f in frames])
     with (folder/"history.csv").open("w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=list(history[0]))
         writer.writeheader(); writer.writerows(history)
@@ -35,8 +33,6 @@ def save_results(folder, model, data):
                   heating_time_seconds=last["time"] if data["reason"] == "target" else None,
                   resolution_seconds=last["dt"], final=last,
                   diagnostics=data.get("diagnostics", {}), steady_minimum=data.get("steady_minimum"))
-    report["warning"] = data.get("warning", "")
-    report["first_boiling_time_seconds"] = data.get("first_boiling_time")
     (folder/"report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     actual = Experiment.from_dict(model.to_dict())
     matrices = assemble(actual, mesh)
@@ -63,12 +59,5 @@ def load_results(folder):
         for time, temperature in zip(arrays["times"], arrays["temperature"]):
             index = int(np.argmin(np.abs(times-time)))
             frames.append(dict(temperature=temperature.copy(), stats=history[index], reason=report["reason"], message=report["message"]))
-    if (folder/"phase_change.npz").exists():
-        with np.load(folder/"phase_change.npz", allow_pickle=False) as phase:
-            expected = (len(frames), len(mesh.points))
-            if phase["latent_energy"].shape != expected or not np.allclose(phase["times"], [f["stats"]["time"] for f in frames]):
-                raise ValueError("неверная история энергии парообразования")
-            for frame, energy in zip(frames, phase["latent_energy"]): frame["latent_energy_field"] = energy.copy()
     return model, dict(frames=frames, history=history, reason=report["reason"], message=report["message"],
-                       first_boiling_time=report.get("first_boiling_time_seconds"),
-                       diagnostics=report["diagnostics"], steady_minimum=report.get("steady_minimum"), warning=report.get("warning", ""))
+                       diagnostics=report["diagnostics"], steady_minimum=report.get("steady_minimum"))

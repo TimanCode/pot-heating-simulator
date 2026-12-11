@@ -49,11 +49,6 @@ class AdvancedSettings(QtWidgets.QDialog):
             ("capacity", "Теплоёмкость, Дж/(кг К)", model.water.capacity, 2, .01),
             ("source", "Внутренний источник, Вт/м³", model.source, 2, -1e9),
         ])
-        page("Перемешивание", [
-            ("boiling_temperature", "Температура кипения, °C", model.boiling_temperature, 2, 1),
-            ("latent_heat", "Теплота парообразования, Дж/кг", model.latent_heat, 0, 1),
-        ])
-        self.edits["boiling_temperature"].setEnabled(False)
         form = page("Конвекция и потери", [
             ("efficiency", "Эффективность передачи тепла η (0…1)", model.efficiency, 3, 0),
             ("max_speed", "Максимальная скорость, м/с", model.max_speed, 5, 0),
@@ -76,7 +71,6 @@ class AdvancedSettings(QtWidgets.QDialog):
         for key in ("conductivity", "density", "capacity"): setattr(m.water, key, self.edits[key].value())
         for key in ("wall_coefficient", "top_coefficient"): setattr(m.exchange, key, self.edits[key].value())
         m.automatic_step = self.auto.isChecked()
-        m.latent_heat = self.edits["latent_heat"].value()
         m.efficiency = self.edits["efficiency"].value()
         m.convection = self.flow.isChecked()
         try: m.validate()
