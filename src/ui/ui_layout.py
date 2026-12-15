@@ -73,7 +73,7 @@ def build_workspace(window):
     field(form, "radius", "Радиус, см", 10, .1, 200)
     field(form, "height", "Высота воды, см", 8, .1, 200)
     form = section("Температура")
-    field(form, "initial", "Начальная, °C", 20, -50, 100)
+    field(form, "initial", "Начальная, °C", 20, -50, 1000)
     field(form, "target", "Целевая, °C", 100, -50, 400)
     form = section("Нагрев дна")
     w.bottom_mode = W.QComboBox()
@@ -81,7 +81,7 @@ def build_workspace(window):
     w.bottom_mode.addItems(["Температура", "Мощность"])
     w.bottom_mode.currentIndexChanged.connect(w.conditions_changed)
     form.addRow("Режим", w.bottom_mode)
-    field(form, "bottom", "Температура, °C", 100, -50, 100)
+    field(form, "bottom", "Температура, °C", 100, -50, 1000)
     w.power_caption = field(form, "power", "Мощность, Вт", 2000, 0, 100000, 0)
     w.losses = W.QCheckBox("Теплообмен с воздухом")
     w.losses.toggled.connect(w.conditions_changed); cl.addWidget(w.losses)
@@ -97,15 +97,11 @@ def build_workspace(window):
     diagnostics = W.QWidget(); dl = W.QVBoxLayout(diagnostics)
     dl.setContentsMargins(12, 16, 12, 12); dl.setSpacing(12)
     w.details = w.label("", "muted"); w.details.setWordWrap(True); dl.addWidget(w.details)
-    w.velocity_label = w.label("", "muted"); dl.addWidget(w.velocity_label)
     rows = (
         ("bottom_power", "От дна", "Вт"), ("wall_loss", "Стенка", "Вт"),
         ("surface_loss", "Поверхность", "Вт"), ("net_power", "Баланс мощности", "Вт"),
-        ("sensible_power", "Нагрев воды", "Вт"), ("mixing_power", "Перемешивание", "Вт"),
         ("input_energy", "Подведено", "Дж"), ("loss_energy", "В воздух", "Дж"),
-        ("energy", "Энергия нагрева", "Дж"), ("latent_energy", "На пар", "Дж"),
-        ("evaporation_power", "Испарение", "Вт"), ("vapor_grams", "Испарилось", "г"),
-        ("vapor_percent", "Доля массы", "%"), ("remaining_mass", "Осталось воды", "кг"),
+        ("energy", "Энергия нагрева", "Дж"),
         ("energy_error", "Невязка энергии", "Дж"),
     )
     w.balance_table = W.QTableWidget(len(rows), 3)
@@ -161,8 +157,8 @@ def build_workspace(window):
     w.full = W.QCheckBox("Полное сечение"); w.full.setChecked(True)
     w.full.toggled.connect(w.draw); controls.addWidget(w.full, 0, 0)
     w.overlays = {}
-    for index, (key, caption, checked) in enumerate((("temperature", "Температура", True), ("vectors", "Векторы скорости", True),
-                                  ("streamlines", "Линии тока", False), ("grid", "Конечные элементы", False),
+    for index, (key, caption, checked) in enumerate((("temperature", "Температура", True),
+                                  ("grid", "Конечные элементы", False),
                                   ("boundaries", "Краевые условия", False))):
         check = W.QCheckBox(caption); check.setChecked(checked)
         check.toggled.connect(w.draw)

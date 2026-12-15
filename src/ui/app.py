@@ -90,7 +90,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.mesh = generate(self.run_model)
         t = np.full(len(self.mesh.points), self.run_model.initial, dtype=float)
         self.frame = dict(temperature=t, stats=dict(time=0, minimum=float(t.min()), mean=float(t.mean()), maximum=float(t.max()),
-                          max_speed=self.run_model.max_speed if self.run_model.convection else 0,
                           fraction=float(self.run_model.initial >= self.run_model.threshold), energy_error=0, dt=0, steps=0))
         self.field_view.setup(self.run_model, self.mesh)
         self.status_label.clear()
@@ -123,7 +122,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def receive(self, data):
         self.frame = data["frame"]
         d = data["diagnostics"]
-        self.details.setText(f"{d['nodes']} узлов, {d['triangles']} элементов\nШаг: {d['step_seconds']:.4g} с\nPe ≤ {d['max_peclet']:.1f}".replace(".", ","))
+        self.details.setText(f"{d['nodes']} узлов, {d['triangles']} элементов\nШаг: {d['step_seconds']:.4g} с".replace(".", ","))
         self.draw()
 
     def complete(self, data):
@@ -135,11 +134,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.slider.blockSignals(False)
         if data["reason"] == "target":
             elapsed = f"{self.frame['stats']['time']:.2f}".replace(".", ",")
-            self.status_label.setText(f"Расчёт завершён. Цель достигнута на {elapsed} с")
+            self.status_label.setText(f"Порог в модели достигнут за {elapsed} с. Кипение не учитывается")
         elif data["reason"] == "unreachable":
             self.status_label.setText("Порог недостижим\n" + data.get("message", ""))
-        elif data["reason"] == "evaporation_limit":
-            self.status_label.setText("Предел испарения\nПрогрев всего объёма не подтверждён")
         elif data["reason"] == "time_limit": self.status_label.setText("Предел времени\nПорог не достигнут")
         elif data["reason"] == "steady": self.status_label.setText("Установившееся состояние\nПорог не достигнут")
         else: self.status_label.setText("Остановлено\nПорог не достигнут")
@@ -184,15 +181,10 @@ class MainWindow(QtWidgets.QMainWindow):
         progress = min(1.0, max(0.0, progress))
         if s["minimum"] < self.run_model.threshold: progress = min(progress, .999)
         self.fraction.setValue(round(1000*progress))
-        self.velocity_label.setText("Макс. скорость: "+fmt(s["max_speed"], 5)+" м/с")
         values = dict(s)
-        values.update(sensible_power=s.get("net_power", 0)-s.get("evaporation_power", 0),
-                      vapor_grams=1000*s.get("vapor_mass", 0), vapor_percent=100*s.get("vapor_fraction", 0),
-                      remaining_mass=s.get("remaining_mass", self.run_model.water.density*np.pi*self.run_model.radius**2*self.run_model.height))
         for key, cell in self.balance_values.items():
             value = values.get(key, 0)
-            decimals = {"remaining_mass": 4, "vapor_percent": 3, "vapor_grams": 2}.get(key, 1)
-            cell.setText(f"{value:.2e}".replace(".", ",") if key == "energy_error" else fmt(value, decimals))
+            cell.setText(f"{value:.2e}".replace(".", ",") if key == "energy_error" else fmt(value, 1))
             cell.setToolTip(str(value))
 
     def select_frame(self, index):

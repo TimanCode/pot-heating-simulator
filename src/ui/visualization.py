@@ -7,7 +7,6 @@ from matplotlib.ticker import FuncFormatter
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from PySide6.QtCore import Signal
 from physics.geometry import mirror
-from physics.flow import Circulation
 
 
 class TemperatureView(FigureCanvasQTAgg):
@@ -31,12 +30,11 @@ class TemperatureView(FigureCanvasQTAgg):
 
     def setup(self, model, mesh):
         self.model, self.mesh = model, mesh
-        self.flow = Circulation(model)
         self.find_triangle = Triangulation(mesh.points[:, 0], mesh.points[:, 1], mesh.triangles).get_trifinder()
         self.selected_point = None
         self.current_frame = None
         self.probe_changed.emit("Щёлкните поле для измерения температуры")
-        limits = [model.initial, model.bottom if model.bottom_mode == "temperature" else max(model.target, model.boiling_temperature)]
+        limits = [model.initial, model.bottom if model.bottom_mode == "temperature" else model.target]
         if model.exchange.enabled: limits.append(model.exchange.ambient)
         low, high = min(limits), max(limits)
         if high-low < 1: low -= .5; high += .5
@@ -86,7 +84,7 @@ class TemperatureView(FigureCanvasQTAgg):
             color="#28333b", bbox=dict(boxstyle="square,pad=.3", fc="white", ec="#b9c2c9", alpha=.95), zorder=21)
         self._probe_artists = [marker, text]
 
-    def render(self, frame, temperature=True, vectors=True, streamlines=False,
+    def render(self, frame, temperature=True,
                grid=False, full=True, boundaries=False):
         m, mesh, ax = self.model, self.mesh, self.ax
         ax.clear()
@@ -106,23 +104,6 @@ class TemperatureView(FigureCanvasQTAgg):
             ax.set_facecolor("#f5f6f7")
         self.cax.set_visible(temperature)
         if grid: ax.triplot(triangulation, lw=.35, color="#263942", alpha=.35)
-        if vectors and self.flow.maximum > 0:
-            r = np.linspace(-m.radius if full else 0, m.radius, 23 if full else 13)
-            z = np.linspace(0, m.height, 15)
-            rr, zz = np.meshgrid(r, z)
-            vel = self.flow.velocity(abs(rr), zz)
-            if full: vel[..., 0] *= np.sign(rr)
-            q = ax.quiver(rr, zz, vel[..., 0], vel[..., 1], angles="xy", scale_units="xy",
-                          scale=.8, width=.0032, color="#283c49", alpha=.85,
-                          minlength=0, minshaft=1)
-            ax.quiverkey(q, .74, 1.05, .01, "0,01 м/с", labelpos="E", coordinates="axes", fontproperties={"size":9})
-        if streamlines and self.flow.maximum > 0:
-            r = np.linspace(-m.radius if full else 0, m.radius, 151)
-            z = np.linspace(0, m.height, 91)
-            rr, zz = np.meshgrid(r, z)
-            v = self.flow.velocity(abs(rr), zz)
-            if full: v[..., 0] *= np.sign(rr)
-            ax.streamplot(r, z, v[..., 0], v[..., 1], density=.9, color="#284452", linewidth=.7, arrowsize=.8)
         left = -m.radius if full else 0
         ax.plot([left, left, m.radius, m.radius], [m.height, 0, 0, m.height], color="#58666f", lw=3, clip_on=False)
         bottom_temperature = m.bottom if m.bottom_mode == "temperature" else float(frame["temperature"][:m.nr+1].mean())

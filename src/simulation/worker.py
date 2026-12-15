@@ -39,8 +39,7 @@ def run_experiment(model, update=None, stop=None, pause=None):
     if history[-1]["time"] != solver.time: history.append(final["stats"])
     else: history[-1] = final["stats"]
     return dict(frames=frames, history=history, reason=solver.reason, message=solver.message,
-                first_boiling_time=solver.boiling_time,
-                diagnostics=diagnostics, steady_minimum=solver.steady_minimum, warning="")
+                diagnostics=diagnostics, steady_minimum=solver.steady_minimum)
 
 
 class CalculationThread(QThread):

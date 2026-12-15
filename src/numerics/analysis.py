@@ -29,7 +29,6 @@ def statistics(mesh, matrices, temperature, model, time, energy, source_energy, 
     thermal_energy = float(weights@temperature-energy)
     return dict(time=float(time), minimum=float(temperature.min()), maximum=float(temperature.max()),
                 mean=float(weights@temperature/weights.sum()),
-                max_speed=float(matrices.flow.maximum),
                 fraction=heated_fraction(mesh, temperature, model.threshold),
                 energy=thermal_energy, source_energy=float(source_energy), boundary_energy=float(boundary_energy),
                 energy_error=float(thermal_energy-source_energy-boundary_energy))
