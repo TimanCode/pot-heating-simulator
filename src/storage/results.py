@@ -38,10 +38,8 @@ def save_results(folder, model, data):
     matrices = assemble(actual, mesh)
     np.savez_compressed(folder/"boundary_vectors.npz", flux_rhs=matrices.flux_rhs,
                         robin_rhs=matrices.robin_rhs, **matrices.boundary_weights)
-    for name in ("mass_consistent", "mass", "conductivity", "convection", "stabilization", "operator", "robin"):
+    for name in ("mass_consistent", "mass", "conductivity", "operator", "robin"):
         save_npz(folder/(name+".npz"), getattr(matrices, name).tocsr())
-    velocity = matrices.flow.velocity(mesh.points[:, 0], mesh.points[:, 1])
-    np.savez_compressed(folder/"velocity.npz", points=mesh.points, radial=velocity[:, 0], vertical=velocity[:, 1])
 
 
 def load_results(folder):

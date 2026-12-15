@@ -97,7 +97,6 @@ def build_workspace(window):
     diagnostics = W.QWidget(); dl = W.QVBoxLayout(diagnostics)
     dl.setContentsMargins(12, 16, 12, 12); dl.setSpacing(12)
     w.details = w.label("", "muted"); w.details.setWordWrap(True); dl.addWidget(w.details)
-    w.velocity_label = w.label("", "muted"); dl.addWidget(w.velocity_label)
     rows = (
         ("bottom_power", "От дна", "Вт"), ("wall_loss", "Стенка", "Вт"),
         ("surface_loss", "Поверхность", "Вт"), ("net_power", "Баланс мощности", "Вт"),
@@ -158,8 +157,8 @@ def build_workspace(window):
     w.full = W.QCheckBox("Полное сечение"); w.full.setChecked(True)
     w.full.toggled.connect(w.draw); controls.addWidget(w.full, 0, 0)
     w.overlays = {}
-    for index, (key, caption, checked) in enumerate((("temperature", "Температура", True), ("vectors", "Векторы скорости", True),
-                                  ("streamlines", "Линии тока", False), ("grid", "Конечные элементы", False),
+    for index, (key, caption, checked) in enumerate((("temperature", "Температура", True),
+                                  ("grid", "Конечные элементы", False),
                                   ("boundaries", "Краевые условия", False))):
         check = W.QCheckBox(caption); check.setChecked(checked)
         check.toggled.connect(w.draw)

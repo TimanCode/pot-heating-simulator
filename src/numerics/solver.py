@@ -76,10 +76,8 @@ class HeatSolver:
     def choose_step(self):
         m = self.model
         if not m.automatic_step: return m.step
-
-
-        transit = min(m.radius/m.nr, m.height/m.nz)/max(self.matrices.flow.maximum, 1e-30)
-        return float(np.clip(.5*transit, .02, 2.))
+        h = min(m.radius/m.nr, m.height/m.nz)
+        return min(2., .1*h*h/m.water.diffusivity)
 
     def advance(self, ceiling=None):
         if self.reason != "running": return

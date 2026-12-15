@@ -20,8 +20,6 @@ class Experiment:
     tolerance: float = 0.
     nr: int = 20
     nz: int = 24
-    max_speed: float = .01
-    convection: bool = True
     step: float = 1.
     automatic_step: bool = True
     time_limit: float = 30000.
@@ -43,7 +41,7 @@ class Experiment:
         return self.input_power/(math.pi*self.radius**2)
 
     def validate(self):
-        names = {'power': 'мощность', 'efficiency': 'эффективность', 'steady_window': 'интервал установления', 'steady_rate': 'скорость установления', 'steady_power_tolerance': 'допуск мощности', 'radius': 'радиус', 'height': 'высота', 'step': 'шаг времени', 'time_limit': 'предел времени', 'sample_interval': 'интервал записи', 'initial': 'начальная температура', 'bottom': 'температура дна', 'target': 'целевая температура', 'tolerance': 'допуск', 'max_speed': 'максимальная скорость', 'source': 'источник тепла', 'conductivity': 'теплопроводность', 'density': 'плотность', 'capacity': 'теплоёмкость'}
+        names = {'power': 'мощность', 'efficiency': 'эффективность', 'steady_window': 'интервал установления', 'steady_rate': 'скорость установления', 'steady_power_tolerance': 'допуск мощности', 'radius': 'радиус', 'height': 'высота', 'step': 'шаг времени', 'time_limit': 'предел времени', 'sample_interval': 'интервал записи', 'initial': 'начальная температура', 'bottom': 'температура дна', 'target': 'целевая температура', 'tolerance': 'допуск', 'source': 'источник тепла', 'conductivity': 'теплопроводность', 'density': 'плотность', 'capacity': 'теплоёмкость'}
         if self.bottom_mode not in ("temperature", "power"):
             raise ValueError("неизвестный режим нагрева дна")
         for key in ("power", "efficiency", "steady_window", "steady_rate", "steady_power_tolerance"):
@@ -56,11 +54,11 @@ class Experiment:
         for key in ("radius", "height", "step", "time_limit", "sample_interval"):
             if not math.isfinite(getattr(self, key)) or getattr(self, key) <= 0:
                 raise ValueError(f"{names[key]}: требуется число больше нуля")
-        for key in ("initial", "bottom", "target", "tolerance", "max_speed", "source"):
+        for key in ("initial", "bottom", "target", "tolerance", "source"):
             if not math.isfinite(getattr(self, key)):
                 raise ValueError(f"{names[key]}: требуется конечное число")
-        if self.tolerance < 0 or self.max_speed < 0:
-            raise ValueError("допуск и скорость должны быть ≥ 0")
+        if self.tolerance < 0:
+            raise ValueError("допуск должен быть ≥ 0")
         if not (isinstance(self.nr, int) and isinstance(self.nz, int)
                 and 4 <= self.nr <= 160 and 4 <= self.nz <= 192):
             raise ValueError("сетка: 4…160 по R и 4…192 по Z")
